@@ -41,6 +41,17 @@ export VERL_ROOT=/path/to/verl
 export MEGATRON_ROOT=/path/to/Megatron-LM
 ```
 
+## Rollout vocabulary
+
+VERL's vLLM rollout never samples a token id at or past `len(tokenizer)`: it
+sets those logits to -inf. A model implementation that reproduces the
+rollout's log-probs declares `rollout_vocab_size` in its `ImplConfig`, and the
+engine then sets it to `len(tokenizer)` for both the actor and the reference
+model. Implementations that do not declare it are unaffected. The rollout also
+masks a multimodal processor's image and video placeholder ids, which a size
+cannot express, so the engine rejects such processors for these
+implementations.
+
 ## SFT
 
 The SFT script expects VERL messages-format parquet input.

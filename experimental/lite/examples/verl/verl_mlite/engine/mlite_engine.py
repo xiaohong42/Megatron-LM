@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 import os
 import weakref
+from dataclasses import fields
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,7 +22,11 @@ from verl.workers.config import CheckpointConfig, HFModelConfig, OptimizerConfig
 from verl_mlite import qat_export
 from verl_mlite.compat import load_verl_engine_api
 
-from megatron.lite.model import resolve_model_type_from_hf
+from megatron.lite.model import (
+    get_train_runtime_module,
+    resolve_model_type_from_hf,
+    resolve_runtime_model_name,
+)
 from megatron.lite.primitive.ckpt import load_training_checkpoint, save_training_checkpoint
 from megatron.lite.primitive.modules import router_replay
 from megatron.lite.primitive.protocols import default_expert_classifier, default_placement_fn
@@ -637,7 +642,41 @@ class MegatronLiteEngine(BaseEngine):
             impl_cfg.setdefault("deterministic", True)
         if self.engine_config.forward_only:
             impl_cfg["optimizer"] = None
+        rollout_vocab_size = self._rollout_vocab_size()
+        if rollout_vocab_size is not None:
+            impl_cfg.setdefault("rollout_vocab_size", rollout_vocab_size)
         return impl_cfg
+
+    def _rollout_vocab_size(self) -> int | None:
+        """Return the vocabulary prefix verl's vLLM rollout samples from.
+
+        Only implementations whose ``ImplConfig`` declares ``rollout_vocab_size``
+        receive it. The rollout sets the logits of every id at or past
+        ``len(tokenizer)`` to -inf and, for a multimodal processor, also those of
+        its image/video placeholder ids; only the former is expressible as a size.
+        """
+        tokenizer = getattr(self.model_config, "tokenizer", None)
+        if tokenizer is None or "rollout_vocab_size" not in self._impl_config_fields():
+            return None
+        processor = getattr(self.model_config, "processor", None)
+        if processor is not None:
+            from verl.workers.rollout.vllm.utils.vllm_utils import get_vision_placeholder_token_ids
+
+            banned_token_ids = get_vision_placeholder_token_ids(processor)
+            if banned_token_ids:
+                raise NotImplementedError(
+                    f"impl={self.engine_config.impl!r} masks the rollout vocabulary by "
+                    "rollout_vocab_size only, but the rollout also masks the vision "
+                    f"placeholder token ids {banned_token_ids}."
+                )
+        return len(tokenizer)
+
+    def _impl_config_fields(self) -> set[str]:
+        runtime_name = resolve_runtime_model_name(
+            self._resolve_model_name(), self.engine_config.impl
+        )
+        protocol = get_train_runtime_module(runtime_name)
+        return {field.name for field in fields(protocol.ImplConfig) if field.init}
 
     def _build_mlite_optimizer_config(self) -> MegatronLiteOptimizerConfig:
         optimizer_name = self._normalize_optimizer_name(self.optimizer_config)
