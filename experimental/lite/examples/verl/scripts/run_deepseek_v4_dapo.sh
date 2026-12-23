@@ -58,7 +58,6 @@ ROLLOUT_GPU_MEMORY_UTILIZATION="${ROLLOUT_GPU_MEMORY_UTILIZATION:-0.60}"
 
 PARAM_OFFLOAD="${PARAM_OFFLOAD:-True}"
 OPTIMIZER_OFFLOAD="${OPTIMIZER_OFFLOAD:-True}"
-GRAD_OFFLOAD="${GRAD_OFFLOAD:-False}"
 
 TOTAL_EPOCHS="${TOTAL_EPOCHS:-15}"
 TOTAL_TRAINING_STEPS="${TOTAL_TRAINING_STEPS:-null}"
@@ -249,7 +248,6 @@ ACTOR=(
   "actor_rollout_ref.actor.engine.etp=1"
   "actor_rollout_ref.actor.engine.param_offload=${PARAM_OFFLOAD}"
   "actor_rollout_ref.actor.engine.optimizer_offload=${OPTIMIZER_OFFLOAD}"
-  "actor_rollout_ref.actor.engine.grad_offload=${GRAD_OFFLOAD}"
   "actor_rollout_ref.actor.engine.attention_backend_override=fused"
   "actor_rollout_ref.actor.engine.impl_cfg.use_thd=True"
   "+actor_rollout_ref.actor.engine.impl_cfg.optimizer=fsdp2"

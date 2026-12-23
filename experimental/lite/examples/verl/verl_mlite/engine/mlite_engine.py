@@ -6,12 +6,21 @@ from __future__ import annotations
 import math
 import os
 import weakref
-from enum import Enum
 from types import SimpleNamespace
 from typing import Any
 
 import torch
 import torch.distributed as dist
+from tensordict import TensorDict
+from verl.utils.dataset.dataset_utils import DatasetPadMode
+from verl.utils.distributed.device import get_device_id, get_device_name
+from verl.utils.logger.metric import Metric
+from verl.utils.profiler.memory_utils import aggressive_empty_cache
+from verl.utils.tensor import tensordict_utils as tu
+from verl.workers.config import CheckpointConfig, HFModelConfig, OptimizerConfig
+from verl_mlite import qat_export
+from verl_mlite.compat import load_verl_engine_api
+
 from megatron.lite.model import resolve_model_type_from_hf
 from megatron.lite.primitive.ckpt import load_training_checkpoint, save_training_checkpoint
 from megatron.lite.primitive.modules import router_replay
@@ -21,37 +30,12 @@ from megatron.lite.runtime.backends.mlite.config import MegatronLiteConfig
 from megatron.lite.runtime.contracts import LossContext, PackedBatch
 from megatron.lite.runtime.contracts.config import OptimizerConfig as MegatronLiteOptimizerConfig
 from megatron.lite.runtime.contracts.config import ParallelConfig, RuntimeConfig
-from tensordict import TensorDict
-
-from verl.trainer.config import CheckpointConfig
-from verl.utils import tensordict_utils as tu
-from verl.utils.device import get_device_id, get_device_name
-from verl.utils.memory_utils import aggressive_empty_cache
-from verl.workers.config import HFModelConfig, OptimizerConfig
-from verl_mlite import qat_export
-from verl_mlite.compat import _patch_bucketed_weight_sender, load_verl_engine_api
-
-try:
-    # Recent VERL wraps per-step metric values in a Metric aggregator that
-    # reduce_metrics() knows how to fold; older VERL expects list-of-scalars.
-    from verl.utils.metric import Metric as _VerlMetric
-except Exception:  # pragma: no cover - older VERL without Metric
-    _VerlMetric = None
 
 from .config import MegatronLiteEngineConfig
-
-_patch_bucketed_weight_sender()
 
 BaseEngine, BaseEngineCtx, EngineRegistry, postprocess_batch_func, prepare_micro_batches = (
     load_verl_engine_api()
 )
-
-try:
-    from verl.utils.dataset.dataset_utils import DatasetPadMode
-except ImportError:
-
-    class DatasetPadMode(Enum):
-        NO_PADDING = "no_padding"
 
 
 _LR_SCHEDULER_STATE = "lr_scheduler.pt"
@@ -284,7 +268,7 @@ class MegatronLiteEngine(BaseEngine):
 
     def initialize(self):
         if self.engine_config.full_determinism:
-            from verl.workers.engine.utils import enable_full_determinism
+            from verl.utils.distributed.determinism import enable_full_determinism
 
             enable_full_determinism(seed=self.engine_config.seed)
 
@@ -401,7 +385,7 @@ class MegatronLiteEngine(BaseEngine):
         if self.engine_config.export_dtype:
             export_kwargs["export_dtype"] = self.engine_config.export_dtype
         weights = self.runtime.export_weights(self.handle, **export_kwargs)
-        if self.engine_config.qat.get("enable", False):
+        if self.engine_config.qat is not None:
             weights = qat_export.export_qat_weights(weights, self.engine_config.qat)
         return weights, None
 
@@ -787,10 +771,7 @@ class MegatronLiteEngine(BaseEngine):
             # Pass Metric aggregators through unchanged (reduce_metrics folds them);
             # list-wrap plain scalars as the legacy contract expects.
             "metrics": {
-                key: value
-                if isinstance(value, list)
-                or (_VerlMetric is not None and isinstance(value, _VerlMetric))
-                else [value]
+                key: value if isinstance(value, list | Metric) else [value]
                 for key, value in metrics.items()
             },
         }

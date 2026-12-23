@@ -51,7 +51,7 @@ def linear_cross_entropy(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return token log-probs and entropy without changing VERL's fused API."""
     try:
-        from verl.utils.kernel.linear_cross_entropy import linear_cross_entropy as _verl_lce
+        from verl.workers.kernel.linear_cross_entropy import linear_cross_entropy as _verl_lce
     except Exception:
         _verl_lce = None
 

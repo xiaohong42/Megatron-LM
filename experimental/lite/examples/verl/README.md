@@ -31,7 +31,8 @@ Install or expose these packages before running:
 - Megatron Lite from this repository. The script automatically adds
   `experimental/lite` to `PYTHONPATH`.
 - The examples directory is also added to `PYTHONPATH` and loads a local
-  compatibility hook for known VERL/vLLM/Transformers dependency gaps.
+  compatibility hook for known VERL/vLLM/Transformers dependency gaps. Set
+  `VERL_MLITE_SKIP_RUNTIME_PATCHES=1` to run without it.
 
 Optional source-tree override:
 
@@ -62,7 +63,7 @@ Useful knobs:
   `False` only for a workload that intentionally cannot cover the full range.
 - `TOTAL_STEPS`, `TOTAL_EPOCHS`, `TRAIN_BATCH_SIZE`, `MICRO_BATCH_SIZE`
 - `MAX_TOKENS_PER_GPU`, `MAX_LENGTH`, `MESSAGES_KEY`
-- `PARAM_OFFLOAD`, `OPTIMIZER_OFFLOAD`, `GRAD_OFFLOAD`
+- `PARAM_OFFLOAD`, `OPTIMIZER_OFFLOAD`
 - `MLITE_MODEL_NAME=auto`, `MLITE_IMPL=lite`
 - `ATTENTION_BACKEND=flash`
 - `DRY_RUN=1` to print the resolved `torchrun` command without launching
@@ -184,7 +185,7 @@ Useful GRPO knobs:
 - `ROLLOUT_LIMIT_IMAGES=0`, `ROLLOUT_LIMIT_VIDEOS=0` keep the vLLM rollout
   backend in text-only mode for GSM8K by default.
 - `ACTOR_TP`, `ACTOR_PP`, `ACTOR_VPP`, `ACTOR_CP`, `ACTOR_EP`, `ACTOR_ETP`
-- `PARAM_OFFLOAD`, `OPTIMIZER_OFFLOAD`, `GRAD_OFFLOAD`
+- `PARAM_OFFLOAD`, `OPTIMIZER_OFFLOAD`
 - `INFER_BACKEND=vllm`
 - `POLICY_LOSS_MODE=vanilla` and `LOSS_AGG_MODE=seq-mean-token-sum-norm`
   select the pure GRPO baseline policy loss and aggregation mode.

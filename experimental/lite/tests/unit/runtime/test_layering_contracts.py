@@ -58,7 +58,7 @@ DENIED_IMPORT_PREFIXES = {
 }
 IMPORT_ALLOWLIST: dict[str, tuple[str, ...]] = {
     "megatron/lite/primitive/ops/linear_cross_entropy.py": (
-        "verl.utils.kernel.linear_cross_entropy",
+        "verl.workers.kernel.linear_cross_entropy",
     ),
 }
 

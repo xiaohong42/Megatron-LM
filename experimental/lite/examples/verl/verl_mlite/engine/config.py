@@ -31,7 +31,9 @@ class MegatronLiteEngineConfig(EngineConfig):
     router_aux_loss_coef: float | None = None
     cross_entropy_fusion: bool | None = None
     export_dtype: str | None = "bfloat16"
-    qat: dict[str, Any] = field(default_factory=dict)
+    # verl's workers read ``engine_config.qat`` as their own QATEngineConfig, so a
+    # disabled MLite QAT export is stored as None, which they read as "no QAT".
+    qat: dict[str, Any] | None = field(default_factory=dict)
     resync_format: str | None = None
     resync_config: dict[str, Any] = field(default_factory=dict)
     router_replay_mode: str = "disabled"
@@ -57,12 +59,14 @@ class MegatronLiteEngineConfig(EngineConfig):
         if not isinstance(self.resync_config, Mapping):
             raise TypeError("resync_config must be a mapping")
         object.__setattr__(self, "resync_config", dict(self.resync_config))
-        if not isinstance(self.qat, Mapping):
-            raise TypeError("qat must be a mapping")
-        object.__setattr__(self, "qat", dict(self.qat))
+        if self.qat is not None:
+            if not isinstance(self.qat, Mapping):
+                raise TypeError("qat must be a mapping")
+            qat = dict(self.qat)
+            object.__setattr__(self, "qat", qat if qat.get("enable", False) else None)
         if self.resync_config and self.resync_format is None:
             raise ValueError("resync_config requires resync_format")
-        if self.qat.get("enable", False) and self.resync_format is not None:
+        if self.qat is not None and self.resync_format is not None:
             raise ValueError(
                 "qat online export and native resync_format are mutually exclusive"
             )
