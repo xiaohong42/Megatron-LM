@@ -88,7 +88,9 @@ handle = runtime.build_model()
 ```
 
 `backend="mlite"` selects the Megatron Lite runtime backend. `impl="lite"`
-selects the model implementation inside the registered model family.
+selects the model implementation inside the registered model family; for
+`qwen3_moe`, `impl="vllm"` selects an implementation whose log-probs are bitwise
+equal to a vLLM rollout's (see [vLLM-aligned Qwen3 MoE](docs/vllm_aligned.md)).
 `backend="mbridge"` selects the legacy `mbridge` reference backend used by the
 validated benchmark example. `backend="bridge"` selects the Megatron-Bridge
 runtime backend and requires an environment where `import megatron.bridge` works
@@ -130,6 +132,7 @@ bash experimental/lite/examples/bench/scripts/run_qwen35_correctness_pair.sh
 - [Runtime](docs/runtime.md)
 - [MagiAttention](docs/magi_attention.md)
 - [Models](docs/models.md)
+- [vLLM-aligned Qwen3 MoE](docs/vllm_aligned.md)
 - [Porting Notes](docs/porting.md)
 - [Skills](skills/README.md)
 - [Bench Example](examples/bench/README.md)
