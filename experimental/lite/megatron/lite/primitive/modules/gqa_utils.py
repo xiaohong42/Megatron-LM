@@ -54,4 +54,33 @@ def split_grouped_qkvg_for_tp(
     return query[..., q_start:q_end, :], gate[..., q_start:q_end, :], key, value
 
 
-__all__ = ["split_grouped_qkvg", "split_grouped_qkvg_for_tp"]
+def grouped_qkv_rows_to_flat(
+    weight: torch.Tensor, *, num_heads: int, num_kv_heads: int, head_dim: int
+) -> torch.Tensor:
+    """Reorder the rows of a fused QKV weight from the grouped layout to the flat one.
+
+    The grouped layout (``qkv_layout="mcore"``) holds, KV group by KV group, the group's query
+    heads, its key head and its value head; the flat layout holds all query heads, then all key
+    heads, then all value heads. Rows are only moved, so a projection by the result holds the
+    grouped projection's values in flat order. The result is built in the autograd graph: every
+    row's gradient goes back to the row it came from.
+    """
+    q_heads_per_group = ensure_divisible(num_heads, num_kv_heads)
+    rows = (num_heads + 2 * num_kv_heads) * head_dim
+    if weight.shape[0] != rows:
+        raise ValueError(
+            f"a fused QKV weight of {num_heads} query and {num_kv_heads} KV heads of {head_dim} "
+            f"has {rows} rows, got {weight.shape[0]}"
+        )
+    rest = weight.shape[1:]
+    grouped = weight.view(num_kv_heads, q_heads_per_group + 2, head_dim, *rest)
+    return torch.cat(
+        [
+            grouped[:, :q_heads_per_group].reshape(num_heads * head_dim, *rest),
+            grouped[:, q_heads_per_group].reshape(num_kv_heads * head_dim, *rest),
+            grouped[:, q_heads_per_group + 1].reshape(num_kv_heads * head_dim, *rest),
+        ]
+    )
+
+
+__all__ = ["grouped_qkv_rows_to_flat", "split_grouped_qkvg", "split_grouped_qkvg_for_tp"]
