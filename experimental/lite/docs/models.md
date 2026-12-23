@@ -27,6 +27,14 @@ megatron.lite.model.qwen3_moe.lite.protocol
 does not mean dense Qwen3 support. Hugging Face `model_type` values `qwen3_moe`
 and `qwen2_moe` currently resolve through this compatibility path.
 
+Both names also register `impl="vllm"`, a Qwen3 MoE implementation with the
+lite implementation's parameters whose log-probs are bitwise equal to a vLLM
+rollout's (see [vLLM-aligned Qwen3 MoE](vllm_aligned.md)):
+
+```text
+megatron.lite.model.qwen3_moe.vllm.protocol
+```
+
 `qwen3_5` maps to the Qwen3.5 MoE lite implementation:
 
 ```text
