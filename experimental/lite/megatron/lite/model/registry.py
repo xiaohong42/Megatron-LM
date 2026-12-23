@@ -73,16 +73,19 @@ def register_model(
 # ---------------------------------------------------------------------------
 
 _QWEN3_MOE_LITE = "megatron.lite.model.qwen3_moe.lite.protocol"
+_QWEN3_MOE_VLLM = "megatron.lite.model.qwen3_moe.vllm.protocol"
 
 register_model(
     "qwen3",
     package="megatron.lite.model.qwen3_moe",
     hf_model_types=["qwen3_moe", "qwen2_moe"],
-    impls={"lite": _QWEN3_MOE_LITE},
+    impls={"lite": _QWEN3_MOE_LITE, "vllm": _QWEN3_MOE_VLLM},
 )
 
 register_model(
-    "qwen3_moe", package="megatron.lite.model.qwen3_moe", impls={"lite": _QWEN3_MOE_LITE}
+    "qwen3_moe",
+    package="megatron.lite.model.qwen3_moe",
+    impls={"lite": _QWEN3_MOE_LITE, "vllm": _QWEN3_MOE_VLLM},
 )
 
 register_model(
