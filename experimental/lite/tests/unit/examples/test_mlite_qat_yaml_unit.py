@@ -74,3 +74,22 @@ def test_colocated_ref_follows_actor_runtime_plugins() -> None:
     )
 
     assert resolved["runtime_plugins"] == actor_plugins
+
+
+def test_default_configs_resolve_in_place() -> None:
+    # verl resolves the composed config in place (OmegaConf.resolve), stricter than to_container
+    config = Path(__file__).parents[3] / "examples" / "verl" / "verl_mlite" / "config"
+    engine = OmegaConf.load(config / "engine" / "mlite.yaml")
+    ref = OmegaConf.load(config / "ref" / "mlite_ref.yaml")
+    root = OmegaConf.create(
+        {
+            "actor_rollout_ref": {
+                "actor": {"engine": engine},
+                "ref": {"engine": OmegaConf.merge(engine, ref.engine)},
+            }
+        }
+    )
+
+    OmegaConf.resolve(root)
+
+    assert root.actor_rollout_ref.ref.engine.impl_cfg.runtime_plugins == {}

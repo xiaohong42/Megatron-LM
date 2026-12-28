@@ -28,6 +28,9 @@ attention_backend_override: flash
 router_aux_loss_coef: null
 impl_cfg:
   use_thd: true
+  # Set here so that the ref config, which follows the actor's plugins, always
+  # finds them: an oc.select default of {} fails in OmegaConf.resolve.
+  runtime_plugins: {}
   # MLite-owned training schema: controls forward fake quantization and STE.
   # See ../../../../QAT.md for an enabled example.
   qat:
