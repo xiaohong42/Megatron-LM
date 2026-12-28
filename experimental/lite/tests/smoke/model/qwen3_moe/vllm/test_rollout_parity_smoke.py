@@ -23,6 +23,9 @@ import os
 os.environ.setdefault("VLLM_BATCH_INVARIANT", "1")
 # the engine runs in this process, which has initialized CUDA already
 os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
+# vLLM's ROCm default (4 GiB, in KB), which it sets too late for a process that has initialized HIP:
+# after a pinned host copy, HIP fails to create the large physical chunks of vLLM's KV cache
+os.environ.setdefault("GPU_PINNED_MIN_XFER_SIZE", str(4 * 1024 * 1024))
 
 import pytest  # noqa: E402
 import torch  # noqa: E402
