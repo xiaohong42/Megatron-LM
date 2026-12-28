@@ -4,12 +4,26 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 
 import torch
 import torch.distributed as dist
 from megatron.lite.primitive.parallel import ParallelState
 from megatron.lite.primitive.protocols import ExpertClassifierFn, default_expert_classifier
 from megatron.lite.runtime.contracts.loss import split_loss_context, use_loss_context
+
+
+def _defer_grad_sync(model):
+    """``no_sync`` of a Megatron-Core DDP that overlaps the gradient reduction, else a null context.
+
+    Such a DDP starts a bucket's reduction once its gradients were ready as many times as in the
+    first step. Every microbatch but the last must run in this context: otherwise that count is the
+    first step's number of microbatches, and a step with more reduces the gradients too early, one
+    with fewer never does.
+    """
+    if getattr(getattr(model, "ddp_config", None), "overlap_grad_reduce", False):
+        return model.no_sync()
+    return nullcontext()
 
 
 def run_microbatch_loop(
@@ -49,6 +63,7 @@ def run_microbatch_loop(
     last_out = None
     all_metrics: list[dict] = []
     for mb in range(num_microbatches):
+        last = mb == num_microbatches - 1
         batch, loss_context = split_loss_context(next(data_iter))
         if pre_forward_hook is not None:
             scale = torch.tensor(1.0 / num_microbatches, device="cuda")
@@ -63,11 +78,13 @@ def run_microbatch_loop(
             else:
                 loss, metrics = loss_fn(out, batch, loss_context)
             if not forward_only:
-                (loss / num_microbatches).backward()
+                with nullcontext() if last else _defer_grad_sync(model):
+                    (loss / num_microbatches).backward()
             out["loss"] = loss.detach()
             all_metrics.append(metrics)
         elif not forward_only:
-            (out["loss"] / num_microbatches).backward()
+            with nullcontext() if last else _defer_grad_sync(model):
+                (out["loss"] / num_microbatches).backward()
         last_out = out
     if last_out is not None and all_metrics:
         last_out["_loss_fn_metrics"] = all_metrics
