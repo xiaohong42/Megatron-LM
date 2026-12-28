@@ -35,6 +35,7 @@ from megatron.lite.runtime.backends.mlite.config import MegatronLiteConfig
 from megatron.lite.runtime.contracts import LossContext, PackedBatch
 from megatron.lite.runtime.contracts.config import OptimizerConfig as MegatronLiteOptimizerConfig
 from megatron.lite.runtime.contracts.config import ParallelConfig, RuntimeConfig
+from megatron.lite.runtime.megatron_utils import sync_overlapped_params
 
 from .config import MegatronLiteEngineConfig
 
@@ -457,6 +458,7 @@ class MegatronLiteEngine(BaseEngine):
         if reload_params_for_save:
             self.to(device="cuda", model=True, optimizer=False, grad=False)
             torch.cuda.synchronize()
+        sync_overlapped_params(self.module)
         try:
             if save_model or save_optimizer:
                 save_training_checkpoint(

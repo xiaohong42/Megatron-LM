@@ -356,7 +356,9 @@ class MegatronLiteRuntime(RuntimeBase):
 
     def save_checkpoint(self, handle: ModelHandle, path: str, **kwargs) -> None:
         from megatron.lite.primitive.ckpt import save_training_checkpoint
+        from megatron.lite.runtime.megatron_utils import sync_overlapped_params
 
+        sync_overlapped_params(handle._extras.get("model_chunks", [handle._model]))
         step = kwargs.pop("step", None)
         if step is None:
             step = kwargs.pop("iteration", None)
@@ -415,6 +417,9 @@ class MegatronLiteRuntime(RuntimeBase):
         model_cfg = handle._extras.get("model_cfg")
         ps = handle._parallel_state
 
+        from megatron.lite.runtime.megatron_utils import sync_overlapped_params
+
+        sync_overlapped_params(model_chunks)
         if proto and hasattr(proto, "export_hf_weights"):
             yield from proto.export_hf_weights(model_chunks, model_cfg, ps, **kwargs)
         else:

@@ -96,6 +96,21 @@ def _is_megatron_ddp(model_chunk: Any) -> bool:
     )
 
 
+def sync_overlapped_params(model_list) -> None:
+    """Complete the parameter all-gather that Megatron-Core DDP overlaps with the forward.
+
+    With ``overlap_param_gather``, an optimizer step updates only this rank's shard of the
+    parameters; the other ranks' shards arrive in the forward pre-hooks. Anything that reads the
+    parameters without a forward (weight export, checkpoints) must call this first, on every rank,
+    with the parameters on the GPU.
+    """
+    several = isinstance(model_list, (list, tuple, torch.nn.ModuleList))
+    for chunk in model_list if several else [model_list]:
+        if getattr(getattr(chunk, "ddp_config", None), "overlap_param_gather", False):
+            with torch.no_grad():
+                chunk.start_param_sync(force_sync=True)
+
+
 def _reshard_fsdp2_modules(model_chunk: Any) -> None:
     """Return nested FSDP2 modules to their sharded state before offload.
 
